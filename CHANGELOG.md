@@ -1,10 +1,21 @@
 # Changelog
 
-## Unreleased
+## 1.13.0 — 2026-11-30
+
+Minor, because the exit code of `notifications:dispatch-pending` changes: a run that ends with a row `failed` now returns a failure code where it returned success before. A host's cron job or monitoring that reads the exit code will see those runs.
 
 ### Fixed
 
 - `notifications:dispatch-pending` exits with a failure code when a row ended `failed` in the run (it returned success regardless), and a delivery that fails for good now writes a `Log::error` with its outcome code, channel and attempt count. A host's cron monitoring and log now see dead mails; before, a broken sender identity or a suppression lookup that stayed down killed every mail unseen.
+- Immediate mail: when the mailer refuses an immediate send (`MailChannel`), a `Log::error` says that nothing will retry it and points to `notifyDeferred()`. Before, the refusal was silent.
+- Mail that went out but whose snapshot pointer could not be saved now counts as accepted and is logged, so the same mail is not sent again. The pointer save runs in its own transaction, so on PostgreSQL a failed statement no longer leaves the outer dispatch transaction unusable.
+- Digest: a transport exception for one recipient is logged and counted as lost, and `notifications:send-digests` continues with the next recipient instead of ending the run. The summary mentions the transport failure.
+- Digest sources and `appliesTo` checks: a source that throws now writes a `Log::warning` (the digest goes out without that section), and an `appliesTo` check that throws writes a `Log::warning` and still counts as not applicable.
+- A notification that cannot be stored writes a `Log::error` with its type and dedupe key. `Notifications::notify()` still returns `null` without throwing.
+
+### Upgrading
+
+- Minor, because the exit code of `notifications:dispatch-pending` changes for runs with failed rows. No migration, no new config key, Control-Panel bundle unchanged.
 
 ## 1.12.0 — 2026-10-17
 
